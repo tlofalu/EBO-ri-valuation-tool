@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>剩余收益模型估值工具</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: #f5f6fa; color: #333;
+            min-height: 100vh; padding-bottom: 70px;
+        }
+        .container { max-width: 560px; margin: 0 auto; padding: 16px; }
+
+        /* ===== 页面标题 ===== */
+        .page-title {
+            text-align: center; font-size: 20px; font-weight: 800; color: #1a1a2e;
+            margin-bottom: 4px; letter-spacing: -0.5px;
+        }
+        .page-subtitle { text-align: center; font-size: 13px; color: #888; margin-bottom: 14px; }
+
+        /* ===== 市场标签 ===== */
+        .us-badge { background: #4285f4; color: #fff; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 4px; }
+        .hk-badge { background: #9b59b6; color: #fff; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 4px; }
+        .cn-badge { background: #e74c3c; color: #fff; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+
+        /* ===== 预设栏 ===== */
+        .preset-bar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; justify-content: center; }
+        .preset-label { font-size: 12px; color: #999; font-weight: 600; margin-right: 2px; }
+        .preset-tag {
+            padding: 6px 16px; border-radius: 20px; font-size: 13px; font-weight: 600;
+            cursor: pointer; transition: all 0.2s; border: 1.5px solid #e1e8ed;
+            background: #fff; color: #666;
+        }
+        .preset-tag:hover { border-color: #a4c2f4; color: #2980b9; background: #f0f7ff; }
+        .preset-tag.custom-tag { border-color: #3498db; color: #3498db; background: #f0f7ff; font-weight: 700; }
+        .preset-tag.pdd-tag:hover { border-color: #4285f4; color: #4285f4; }
+        .preset-tag.aapl-tag:hover { border-color: #4285f4; color: #4285f4; }
+        .preset-tag.mt-tag:hover { border-color: #e74c3c; color: #e74c3c; }
+        .preset-tag.tx-tag:hover { border-color: #9b59b6; color: #9b59b6; }
+
+        /* ===== 头部 ===== */
+        .header-card {
+            background: #fff; border-radius: 12px; padding: 18px 22px;
+            margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+        }
+        .market-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+        .market-label { font-size: 13px; color: #888; font-weight: 600; white-space: nowrap; }
+        .market-selector { display: flex; gap: 6px; }
+        .market-btn {
+            font-size: 12px; padding: 4px 14px; border-radius: 16px; cursor: pointer;
+            border: 1.5px solid #e1e8ed; background: #fff; color: #777; font-weight: 600; transition: all 0.2s;
+        }
+        .market-btn.active { border-color: transparent; color: #fff; }
+        .market-btn.active.cn-sel { background: #e74c3c; }
+        .market-btn.active.hk-sel { background: #9b59b6; }
+        .market-btn.active.us-sel { background: #4285f4; }
+
+        .stock-input-row { display: flex; align-items: center; gap: 10px; }
+        .market-badge-small { flex-shrink: 0; }
+        .stock-name-input {
+            flex: 1; font-size: 17px; font-weight: 700; color: #1a1a2e; border: none; outline: none;
+            background: #f5f6fa; padding: 10px 14px; border-radius: 8px;
+            transition: all 0.25s; border: 1.5px solid transparent;
+        }
+        .stock-name-input:focus { background: #fff; border-color: #3498db; box-shadow: 0 0 0 3px rgba(52,152,219,0.1); }
+        .fav-btn {
+            flex-shrink: 0; width: 40px; height: 38px; border-radius: 8px; cursor: pointer;
+            border: 1.5px solid #e1e8ed; background: #fff; display: flex; align-items: center; justify-content: center;
+            font-size: 18px; transition: all 0.2s; color: #ccc;
+        }
+        .fav-btn:hover { border-color: #f39c12; color: #f39c12; transform: scale(1.05); }
+        .fav-btn.favorited { background: #fef9e7; border-color: #f39c12; color: #f39c12; }
+
+        .price-row { display: flex; align-items: baseline; gap: 6px; margin-top: 12px; }
+        .price-label { font-size: 13px; color: #999; font-weight: 500; }
+        .price-input {
+            font-size: 32px; font-weight: 800; color: #1a1a2e; letter-spacing: -1px;
+            border: none; outline: none; background: transparent; width: 160px; padding: 4px 8px;
+            border-radius: 8px; transition: background 0.2s;
+        }
+        .price-input:hover, .price-input:focus { background: #f5f6fa; }
+        .price-currency { font-size: 18px; color: #666; font-weight: 600; }
+
+        /* 汇率输入行 — 仅港股显示 */
+        .fx-row { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding: 10px 12px; background: #fef9e7; border-radius: 8px; border: 1px solid #f5e6b3; }
+        .fx-label { font-size: 12px; color: #b7950b; font-weight: 700; white-space: nowrap; }
+        .fx-input {
+            width: 90px; padding: 6px 10px; border: 1.5px solid #f5d76e; border-radius: 6px;
+            font-size: 15px; font-weight: 700; text-align: center; color: #7d6608; background: #fff;
+        }
+        .fx-input:focus { outline: none; border-color: #f39c12; box-shadow: 0 0 0 3px rgba(243,156,18,0.15); }
+        .fx-hint { font-size: 11.5px; color: #bbb; }
+        .fx-hint a { color: #3498db; text-decoration: none; cursor: pointer; }
+
+        /* ===== 区块通用样式 ===== */
+        .section-card {
+            background: #fff; border-radius: 12px; padding: 16px 20px;
+            margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+        }
+        .section-header { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
+        .section-bar { width: 4px; height: 18px; border-radius: 2px; background: #3498db; }
+        .section-title { font-size: 15px; font-weight: 700; color: #2c3e50; }
+        .section-hint { flex: 1; text-align: right; font-size: 13px; color: #3498db; cursor: pointer; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+        .hint-icon { width: 16px; height: 16px; border-radius: 50%; background: #e8f4fd; color: #2980b9; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
+
+        /* 数据来源提示 */
+        .data-source-tip {
+            display: inline-block; background: #eaf2fd; color: #2980b9; font-size: 11.5px;
+            font-weight: 600; padding: 2px 8px; border-radius: 4px; margin-left: 6px;
+        }
+
+        /* 输入网格 */
+        .input-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .input-grid.triple { grid-template-columns: 1fr 1fr 1fr; }
+        .input-item label { display: block; font-size: 13px; color: #777; margin-bottom: 4px; }
+        .input-item label .label-tag { display: inline-block; background: #e8f4fd; color: #2980b9; font-size: 10.5px; padding: 1px 5px; border-radius: 3px; margin-left: 4px; vertical-align: middle; font-weight: 600; }
+        .input-item input { width: 100%; padding: 10px 12px; border: 1.5px solid #eaeaea; border-radius: 8px; font-size: 16px; font-weight: 600; color: #222; transition: all 0.25s; background: #fafbfc; }
+        .input-item input:focus { outline: none; border-color: #3498db; background: #fff; box-shadow: 0 0 0 3px rgba(52,152,219,0.1); }
+        .input-item input::placeholder { color: #bbb; font-weight: 400; }
+
+        /* 参数提示 */
+        .param-tips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+        .param-tip-item { background: #fafbfc; border: 1px solid #eee; border-radius: 6px; padding: 8px 10px; font-size: 12px; }
+        .param-tip-item .pt-name { font-weight: 700; color: #333; }
+        .param-tip-item .pt-desc { color: #888; margin-top: 2px; line-height: 1.5; }
+
+        /* 开始按钮 */
+        .calc-btn {
+            width: 100%; padding: 16px; background: linear-gradient(135deg, #3498db, #2980b9); color: #fff;
+            border: none; border-radius: 12px; font-size: 18px; font-weight: 700; cursor: pointer;
+            margin-top: 12px; box-shadow: 0 4px 14px rgba(52,152,219,0.35); transition: all 0.3s;
+        }
+        .calc-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(52,152,219,0.45); }
+
+        /* ===== 结果区域 ===== */
+        #resultArea { display: none; margin-top: 16px; }
+
+        /* 步骤卡片 */
+        .step-card {
+            background: #fff; border-radius: 12px; padding: 18px 20px; margin-bottom: 12px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06); position: relative; overflow: hidden;
+        }
+        .step-card::before { content: ''; position: absolute; top: 0; left: 0; bottom: 0; width: 4px; }
+        .step-card.step1::before { background: #95a5a6; }
+        .step-card.step2::before { background: #27ae60; }
+        .step-card.step3::before { background: #3498db; }
+        .step-card.step4::before { background: #f39c12; }
+        .step-card.step5::before { background: #9b59b6; }     /* 安全边际 */
+        .step-card.stepFx::before { background: #e67e22; }      /* 汇率折算 */
+
+        .step-num-badge { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; font-size: 13px; font-weight: 800; color: #fff; margin-right: 8px; flex-shrink: 0; }
+        .step1 .step-num-badge { background: #95a5a6; } .step2 .step-num-badge { background: #27ae60; }
+        .step3 .step-num-badge { background: #3498db; } .step4 .step-num-badge { background: #f39c12; }
+        .step5 .step-num-badge { background: #9b59b6; } .stepFx .step-num-badge { background: #e67e22; }
+
+        .step-head { display: flex; align-items: center; margin-bottom: 10px; }
+        .step-title-text { font-size: 15px; font-weight: 700; color: #2c3e50; }
+        .step-subtitle { font-size: 12px; color: #999; margin-left: auto; }
+
+        .step-calc-box { background: #f8f9fc; border-radius: 8px; padding: 12px 14px; font-family: monospace; font-size: 13px; line-height: 1.9; color: #444; }
+        .calc-line { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 0; }
+        .calc-label { color: #777; }
+        .calc-val { font-weight: 700; }
+        .calc-val.hl-bps { color: #7f8c8d; } .calc-val.hl-green { color: #27ae60; }
+        .calc-val.hl-blue { color: #3498db; } .calc-val.hl-gold { color: #f39c12; }
+        .calc-val.hl-red { color: #e74c3c; } .calc-val.hl-orange { color: #e67e22; }
+        .calc-formula { color: #aaa; font-size: 12px; text-align: right; margin-top: 4px; }
+
+        .step-table-wrap { overflow-x: auto; margin-top: 8px; }
+        .step-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        .step-table th { background: #f0f4f8; color: #666; font-weight: 600; padding: 7px 6px; text-align: right; border-bottom: 2px solid #e1e8ed; font-size: 12px; }
+        .step-table th:first-child { text-align: center; }
+        .step-table td { padding: 7px 6px; text-align: right; border-bottom: 1px solid #f0f0f0; color: #444; }
+        .step-table td:first-child { text-align: center; color: #888; font-weight: 600; }
+        .step-table .total-row td { border-top: 2px solid #d0d7de; font-weight: 700; color: #222; }
+        .pos-num { color: #27ae60; font-weight: 600; } .neg-num { color: #e74c3c; font-weight: 600; }
+
+        .step-note { font-size: 12px; color: #999; line-height: 1.6; margin-top: 8px; padding-left: 4px; border-left: 2px solid #eee; }
+
+        /* 结论卡片 */
+        .verdict-card {
+            background: #fff; border-radius: 12px; padding: 22px; text-align: center;
+            margin-bottom: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); position: relative; overflow: hidden;
+        }
+        .verdict-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; }
+        .verdict-card.undervalued::before { background: linear-gradient(90deg, #27ae60, #2ecc71); }
+        .verdict-card.overvalued::before { background: linear-gradient(90deg, #e74c3c, #c0392b); }
+        .verdict-card.fairvalued::before { background: linear-gradient(90deg, #f39c12, #f1c40f); }
+        .verdict-stock-name { font-size: 14px; color: #888; margin-bottom: 4px; }
+        .verdict-label { font-size: 13px; color: #aaa; margin-bottom: 4px; }
+        .verdict-value { font-size: 44px; font-weight: 800; letter-spacing: -1.5px; }
+        .undervalued .verdict-value { color: #27ae60; } .overvalued .verdict-value { color: #e74c3c; } .fairvalued .verdict-value { color: #f39c12; }
+        .verdict-gap { display: inline-block; margin-top: 8px; padding: 5px 18px; border-radius: 20px; font-size: 14px; font-weight: 600; }
+        .undervalued .verdict-gap { background: #eafaf1; color: #27ae60; }
+        .overvalued .verdict-gap { background: #fdedec; color: #e74c3c; }
+        .fairvalued .verdict-gap { background: #fef9e7; color: #f39c12; }
+
+        .verdict-ref-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; font-size: 13px; color: #999; }
+        .verdict-ref-row .ref-val { font-weight: 700; color: #888; }
+
+        .breakdown-row { display: flex; gap: 8px; margin-top: 14px; }
+        .breakdown-item { flex: 1; background: #f8f9fc; border-radius: 8px; padding: 10px 6px; text-align: center; }
+        .breakdown-item .bl-label { font-size: 10.5px; color: #aaa; margin-bottom: 2px; }
+        .breakdown-item .bl-val { font-size: 15px; font-weight: 700; color: #333; }
+
+        /* 敏感度矩阵 */
+        .matrix-section { background: #fff; border-radius: 12px; padding: 14px 18px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+        .matrix-header { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+        .matrix-header .section-bar { background: #f39c12; }
+        .matrix-header .section-title { color: #2c3e50; }
+        .matrix-table { width: 100%; border-collapse: separate; border-spacing: 3px; }
+        .matrix-table th { font-size: 13px; font-weight: 600; color: #555; text-align: center; padding: 5px 4px; }
+        .matrix-table td { font-size: 14px; font-weight: 600; text-align: center; padding: 9px 4px; border-radius: 6px; color: #444; transition: all 0.2s; }
+        .matrix-table tr:first-child th:first-child, .matrix-table td:first-child { font-weight: 700; color: #999; font-size: 13px; }
+        .matrix-table td:not(:first-child) { background: #f8f9fc; }
+        .matrix-table td.base-cell { background: #e8f0fe !important; color: #1967d2 !important; font-size: 16px; }
+        .matrix-table td:hover:not(:first-child) { background: #dbe4ff !important; }
+
+        .footer-note { text-align: center; color: #bbb; font-size: 11.5px; margin: 16px 0 30px; line-height: 1.6; }
+
+        /* ============================================================ */
+        /* ===== 底部导航 Tab Bar ===== */
+        /* ============================================================ */
+        .tab-bar {
+            position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+            background: #fff; border-top: 1px solid #eee;
+            display: flex; box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+        }
+        .tab-btn {
+            flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 10px 0; cursor: pointer; transition: all 0.2s; border: none; background: none;
+            color: #bbb; font-size: 12px; font-weight: 600; position: relative;
+        }
+        .tab-btn .tab-icon { font-size: 22px; margin-bottom: 2px; line-height: 1; }
+        .tab-btn.active { color: #3498db; }
+        .tab-btn.active::before {
+            content: ''; position: absolute; top: 0; left: 20%; right: 20%;
+            height: 3px; background: #3498db; border-radius: 0 0 3px 3px;
+        }
+
+        /* ===== 关注页面（收藏列表） ===== */
+        .page-view { display: none; }
+        .page-view.active { display: block; }
+
+        .watchlist-empty { text-align: center; padding: 60px 20px; color: #bbb; }
+        .watchlist-empty-icon { font-size: 48px; margin-bottom: 12px; }
+        .watchlist-empty-text { font-size: 15px; font-weight: 600; color: #999; }
+        .watchlist-empty-hint { font-size: 13px; color: #ccc; margin-top: 6px; }
+
+        .watchlist-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 4px; }
+        .wl-card {
+            background: #fff; border-radius: 12px; padding: 16px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06); position: relative;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .wl-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .wl-dot { position: absolute; top: 10px; left: 10px; width: 8px; height: 8px; border-radius: 50%; background: #e74c3c; }
+        .wl-name-row { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
+        .wl-name { font-size: 16px; font-weight: 700; color: #1a1a2e; }
+        .wl-data-row { margin-bottom: 6px; }
+        .wl-data-label { font-size: 12px; color: #aaa; display: block; margin-bottom: 2px; }
+        .wl-data-value { font-size: 22px; font-weight: 800; color: #333; letter-spacing: -0.5px; }
+        .wl-margin-row { margin-top: 10px; }
+        .wl-margin-label { font-size: 12px; color: #aaa; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+        .wl-margin-pct { font-size: 15px; font-weight: 700; }
+        .wl-margin-pct.positive { color: #27ae60; } .wl-margin-pct.negative { color: #e74c3c; } .wl-margin-pct.neutral { color: #f39c12; }
+        .wl-progress-bar { height: 6px; border-radius: 3px; background: #eee; overflow: hidden; position: relative; }
+        .wl-progress-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+        .wl-progress-fill.positive { background: linear-gradient(90deg, #27ae60, #2ecc71); }
+        .wl-progress-fill.neutral { background: linear-gradient(90deg, #f39c12, #f1c40f); }
+        .wl-progress-fill.negative { background: linear-gradient(90deg, #e74c3c, #c0392b); }
+        .wl-delete-btn {
+            position: absolute; top: 8px; right: 8px;
+            width: 26px; height: 26px; border-radius: 50%; border: none; background: #f5f6fa;
+            color: #ccc; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+            transition: all 0.2s; opacity: 0;
+        }
+        .wl-card:hover .wl-delete-btn { opacity: 1; }
+        .wl-delete-btn:hover { background: #fdedec; color: #e74c3c; }
+
+        @media (max-width: 480px) {
+            .container { padding: 12px; } .price-input { font-size: 26px; width: 130px; }
+            .stock-name-input { font-size: 15px; }
+            .input-grid.triple { grid-template-columns: 1fr 1fr; }
+            .param-tips { grid-template-columns: 1fr; }
+            .verdict-value { font-size: 36px; }
+            .watchlist-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ==================== 估值页面 ==================== -->
+<div class="page-view active" id="pageValuation">
+<div class="container">
+
+    <div class="page-title">📊 剩余收益模型估值工具</div>
+    <div class="page-subtitle">输入数据 → 看到每一步计算过程</div>
+
+    <!-- 预设栏 -->
+    <div class="preset-bar">
+        <span class="preset-label">示例：</span>
+        <button class="preset-tag custom-tag" onclick="loadCustom()">✏️ 估一估</button>
+        <button class="preset-tag mt-tag" onclick="loadPreset('moutai')">贵州茅台</button>
+        <button class="preset-tag tx-tag" onclick="loadPreset('tencent')">腾讯控股</button>
+        <button class="preset-tag pdd-tag" onclick="loadPreset('pdd')">拼多多</button>
+        <button class="preset-tag aapl-tag" onclick="loadPreset('aapl')">苹果</button>
+    </div>
+
+    <!-- 头部：选市场 → 股票名 + 收藏 -->
+    <div class="header-card">
+        <div class="market-row">
+            <span class="market-label">选择市场</span>
+            <div class="market-selector">
+                <button class="market-btn active cn-sel" onclick="selectMarket('cn',this)">A股</button>
+                <button class="market-btn hk-sel" onclick="selectMarket('hk',this)">港股</button>
+                <button class="market-btn us-sel" onclick="selectMarket('us',this)">美股</button>
+            </div>
+        </div>
+        <div class="stock-input-row">
+            <span id="marketBadge" class="cn-badge market-badge-small">CN</span>
+            <input type="text" class="stock-name-input" id="dispName" placeholder="输入股票名称..." value="">
+            <button class="fav-btn" id="favBtn" onclick="toggleFavorite()" title="收藏此股票">★</button>
+        </div>
+        <div class="price-row">
+            <span class="price-label">当前价</span>
+            <input type="number" class="price-input" id="dispPrice" placeholder="—" step="0.01" value="">
+            <span class="price-currency" id="priceCurrency">元/股</span>
+        </div>
+        <!-- 汇率行 — 港股/中概股显示 -->
+        <div class="fx-row" id="fxRow" style="display:none;">
+            <span class="fx-label">💱 汇率</span>
+            <span>1 元 =</span>
+            <input type="number" class="fx-input" id="inFxRate" step="0.0001" placeholder="汇率" value="">
+            <span id="fxTargetLabel"></span>
+            <span class="fx-hint"></span>
+        </div>
+    </div>
+
+    <!-- 敏感度矩阵 -->
+    <div class="matrix-section">
+        <div class="matrix-header">
+            <span class="section-bar"></span><span class="section-title">敏感性分析（r × g 矩阵）</span>
+        </div>
+        <table class="matrix-table" id="sensMatrix"></table>
+    </div>
+
+    <!-- 财报数据 -->
+    <div class="section-card">
+        <div class="section-header"><span class="section-bar"></span><span class="section-title" id="finDataTitle">财报数据(亿元人民币)</span><span id="finDataTipTag" class="data-source-tip" style="display:none;"></span></div>
+        <div class="input-grid">
+            <div class="input-item"><label>最新净资产<span class="label-tag">必填</span></label><input type="number" id="inNetAssets" placeholder="如 2331" step="0.01" value=""></div>
+            <div class="input-item"><label>总股本<span class="label-tag">必填</span></label><input type="number" id="inShares" placeholder="如 12.56" step="0.01" value=""></div>
+        </div>
+        <div style="font-size:12px;color:#aaa;margin-top:6px;">📌 数据来源：公司最新财报 → 资产负债表 → 净资产 / 总股本<span id="finDataHintExtra" style="display:none;"></span></div>
+    </div>
+
+    <!-- 预测净利润 -->
+    <div class="section-card">
+        <div class="section-header"><span class="section-bar"></span><span class="section-title" id="profitTitle">预测净利润(亿元人民币)</span></div>
+        <div class="input-grid triple" id="profitGrid3">
+            <div class="input-item"><label>第1年</label><input type="number" id="inProfit1_3" placeholder="如 900" step="0.01" value=""></div>
+            <div class="input-item"><label>第2年</label><input type="number" id="inProfit2_3" placeholder="如 950" step="0.01" value=""></div>
+            <div class="input-item"><label>第3年</label><input type="number" id="inProfit3_3" placeholder="如 990" step="0.01" value=""></div>
+        </div>
+        <div class="input-grid double" id="profitGrid2" style="display:none;">
+            <div class="input-item"><label>第1年</label><input type="number" id="inProfit1_2" placeholder="如 1310" step="0.01" value=""></div>
+            <div class="input-item"><label>第2年</label><input type="number" id="inProfit2_2" placeholder="如 1480" step="0.01" value=""></div>
+        </div>
+        <div style="font-size:12px;color:#aaa;margin-top:6px;">📌 参考来源：分析师一致预期 / 公司业绩指引</div>
+    </div>
+
+    <!-- 估值参数 -->
+    <div class="section-card">
+        <div class="section-header"><span class="section-bar"></span><span class="section-title">估值参数(%)</span><span class="section-hint"><span class="hint-icon">i</span></span></div>
+        <div class="input-grid triple">
+            <div class="input-item"><label>折现率 r<span class="label-tag">必填</span></label><input type="number" id="inR" placeholder="建议 8~12" step="0.5" value=""></div>
+            <div class="input-item"><label>永续增长率 g<span class="label-tag">必填</span></label><input type="number" id="inG" placeholder="建议 2~4" step="0.5" value=""></div>
+            <div class="input-item"><label>分红回购比率</label><input type="number" id="inPayout" placeholder="默认0%" step="1" value=""></div>
+        </div>
+        <div class="param-tips">
+            <div class="param-tip-item"><div class="pt-name">🔵 折现率 r = 权益成本</div><div class="pt-desc">一般取 8%~12%，风险越高越大。</div></div>
+            <div class="param-tip-item"><div class="pt-name">🟢 永续增长率 g</div><div class="pt-desc">通常 2%~4%，<strong>&lt; r</strong></div></div>
+            <div class="param-tip-item"><div class="pt-name">🟡 分红回购率</div><div class="pt-desc">分掉的比例。剩余留存→增加BPS。</div></div>
+            <div class="param-tip-item"><div class="pt-name">⚠️ r &gt; g</div><div class="pt-desc">否则模型崩溃。</div></div>
+        </div>
+    </div>
+
+    <button class="calc-btn" onclick="doCalculate()">🚀 开始估值</button>
+
+    <!-- 结果区域 -->
+    <div id="resultArea">
+
+        <!-- 结论 -->
+        <div class="verdict-card" id="verdictCard">
+            <div class="verdict-stock-name" id="verdictStockName">—</div>
+            <div class="verdict-label">每股内在价值 <span id="resCurrencyLabel"></span></div>
+            <div class="verdict-value" id="verdictValue">—</div>
+            <div class="verdict-ref-row" id="verdictRefRow" style="display:none;">
+                <span>(</span><span id="verdictRefLabel"></span><span>：</span><span class="ref-val" id="verdictRefVal"></span><span>)</span>
+            </div>
+            <div class="verdict-gap" id="verdictGap"></div>
+            <div class="breakdown-row">
+                <div class="breakdown-item"><div class="bl-label">① BPS₀</div><div class="bl-val" id="bvBPS">—</div></div>
+                <div class="breakdown-item"><div class="bl-label">② ΣPV(RI)</div><div class="bl-val" id="bvRI" style="color:#27ae60;">—</div></div>
+                <div class="breakdown-item"><div class="bl-label">③ PV(TV)</div><div class="bl-val" id="bvTV" style="color:#3498bd;">—</div></div>
+                <div class="breakdown-item"><div class="bl-label">PB</div><div class="bl-val" id="bvPB" style="color:#f39c12;">—</div></div>
+            </div>
+        </div>
+
+        <!-- 第1步 -->
+        <div class="step-card step1">
+            <div class="step-head"><span class="step-num-badge">1</span><span class="step-title-text">每股净资产 BPS₀（估值起点）</span><span class="step-subtitle">即使不赚钱也值这么多</span></div>
+            <div class="step-calc-box" id="step1Calc"></div>
+            <div class="step-note" id="step1Note"></div>
+        </div>
+        <!-- 第2步 -->
+        <div class="step-card step2">
+            <div class="step-head"><span class="step-num-badge">2</span><span class="step-title-text">逐年剩余收益 RI（超额收益部分）</span><span class="step-subtitle">RI = EPS − 权益成本</span></div>
+            <div class="step-table-wrap"><table class="step-table" id="riDetailTable"><thead><tr><th>年份</th><th>BPSₜ₋₁</th><th>ROE</th><th>EPS</th><th>权益成本</th><th>RIₜ</th><th>PV(RI)</th></tr></thead><tbody id="riDetailBody"></tbody></table></div>
+            <div class="step-calc-box" id="step2Summary" style="margin-top:10px;"></div>
+        </div>
+        <!-- 第3步 -->
+        <div class="step-card step3">
+            <div class="step-head"><span class="step-num-badge">3</span><span class="step-title-text">终端价值 TV（永续增长）</span><span class="step-subtitle">Gordon 永续模型</span></div>
+            <div class="step-calc-box" id="step3Calc"></div>
+            <div class="step-note" id="step3Note"></div>
+        </div>
+        <!-- 第4步 -->
+        <div class="step-card step4">
+            <div class="step-head"><span class="step-num-badge">4</span><span class="step-title-text" id="step4Title">三部分求和 = 内在价值</span><span class="step-subtitle">V₀ = BPS₀ + ΣPV(RI) + PV(TV)</span></div>
+            <div class="step-calc-box" id="step4Calc"></div>
+        </div>
+        <!-- 汇率折算步骤 — 仅港股 -->
+        <div class="step-card stepFx" id="stepFxCard" style="display:none;">
+            <div class="step-head"><span class="step-num-badge">5</span><span class="step-title-text">汇率折算 → 港币内在价值</span><span class="step-subtitle" id="stepFxSubTitle"></span></div>
+            <div class="step-calc-box" id="stepFxCalc"></div>
+            <div class="step-note" id="stepFxNote"></div>
+        </div>
+        <!-- 安全边际分析 -->
+        <div class="step-card step5" id="step5Card" style="display:none;">
+            <div class="step-head"><span class="step-num-badge" id="step5BadgeNum">5</span><span class="step-title-text">安全边际分析</span><span class="step-subtitle" id="step5SubTitle"></span></div>
+            <div class="step-calc-box" id="step5Calc"></div>
+            <div class="step-note" id="step5Advice"></div>
+        </div>
+    </div>
+
+    <div class="footer-note">
+        ⚠️ 仅供学习研究参考，不构成任何投资建议<br>
+        V₀ = BPS₀ + Σ[RIₜ/(1+r)ᵗ] + TV/(1+r)ⁿ &nbsp;|&nbsp; RIₜ = EPSₜ − r × BPSₜ₋₁
+    </div>
+</div>
+</div>
+
+<!-- ==================== 关注页面 ==================== -->
+<div class="page-view" id="pageWatchlist">
+<div class="container">
+    <div class="page-title">⭐ 我的关注</div>
+    <div class="page-subtitle">已收藏的估值结果</div>
+    <div id="watchlistContent">
+        <div class="watchlist-empty" id="watchlistEmpty">
+            <div class="watchlist-empty-icon">📭</div>
+            <div class="watchlist-empty-text">还没有收藏的股票</div>
+            <div class="watchlist-empty-hint">在估值页面计算后，点击 ★ 按钮即可收藏</div>
+        </div>
+        <div class="watchlist-grid" id="watchlistGrid" style="display:none;"></div>
+    </div>
+</div>
+</div>
+
+<nav class="tab-bar">
+    <button class="tab-btn active" id="tabValuation" onclick="switchTab('valuation')">
+        <span class="tab-icon">📊</span><span>估值</span>
+    </button>
+    <button class="tab-btn" id="tabWatchlist" onclick="switchTab('watchlist')">
+        <span class="tab-icon">⭐</span><span>关注</span>
+    </button>
+</nav>
+
+
+<script>
+// ============================================================
+// 全局配置
+//
+// 四种货币模式：
+//   cn      (A股): 全部用人民币，无汇率
+//   hk      (港股): 财报用人民币，股价用港币，需汇率折算
+//   us_rmb  (中概股): 财报用人民币，股价用美元，需汇率折算(RMB→$)
+//   us_usd  (美股本土): 全部用美元，无汇率
+// ============================================================
+const CURRENCY_MODES = {
+    cn:     { label: 'CN', badgeClass: 'cn-badge', currencyName: '元/股', unit: '',           dataUnit: '亿元人民币', calcUnit: '',   calcUnitFull: '人民币', useRmb: true,  needFx: false },
+    hk:     { label: 'HK', badgeClass: 'hk-badge', currencyName: 'HK$/股',unit: 'HK$',        dataUnit: '亿元人民币', calcUnit: '¥',   calcUnitFull: '人民币', useRmb: true,  needFx: true,  defaultFx: 1.08, fxSymbol: 'HK$', fxLabel: 'HK$/元' },
+    us_rmb: { label: 'US', badgeClass: 'us-badge', currencyName: '$/股',  unit: '$',          dataUnit: '亿元人民币', calcUnit: '¥',   calcUnitFull: '人民币', useRmb: true,  needFx: true,  defaultFx: 0.15,  fxSymbol: '$',   fxLabel: '$/元' },
+    us_usd: { label: 'US', badgeClass: 'us-badge', currencyName: '$/股',  unit: '$',          dataUnit: '亿美元',      calcUnit: '$',   calcUnitFull: '美元',  useRmb: false, needFx: false }
+};
+
+// 市场到默认货币模式的映射
+const MARKET_DEFAULT_MODE = { cn: 'cn', hk: 'hk', us: 'us_rmb' };
+
+let currentCurrencyMode = 'cn';
+let currentMarket = 'cn';
+let currentBaseR = 0.08, currentBaseG = 0.03;
+
+// 预设数据 — 4个示例
+// currencyMode: cn=A股人民币 / hk=港股人民币→港币 / us_rmb=中概股人民币→美元 / us_usd=美股美元直算
+const PRESETS = {
+    moutai:{ name:'贵州茅台',   market:'cn', currencyMode:'cn',     price:1500.00,  netAssets:2657,    shares:12.52, profits:[900,950,990],          years:[2025,2026,2027], r:8,g:3,payout:66 },
+    tencent:{name:'腾讯控股',   market:'hk', currencyMode:'hk',     price:500.00,   netAssets:12411,   shares:91.26, profits:[2830,3130],           years:[2025,2026],    r:8,g:3,payout:50, fxRate:1.08 },
+    pdd:   { name:'拼多多',     market:'us', currencyMode:'us_rmb', price:100.00,   netAssets:4149,    shares:14.03, profits:[1310,1480],           years:[2025,2026],    r:8,g:3,payout:0, fxRate:0.15 },
+    aapl:  { name:'苹果',       market:'us', currencyMode:'us_usd', price:272.00,   netAssets:737.33,  shares:158.2,  profits:[1280,1420],           years:[2025,2026],    r:8,g:3,payout:97 }
+};
+
+let watchlist = JSON.parse(localStorage.getItem('ri_watchlist') || '[]');
+
+// ============================================================
+// 底部 Tab 切换
+// ============================================================
+function switchTab(tab) {
+    document.querySelectorAll('.page-view').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    if (tab === 'valuation') {
+        document.getElementById('pageValuation').classList.add('active');
+        document.getElementById('tabValuation').classList.add('active');
+    } else {
+        document.getElementById('pageWatchlist').classList.add('active');
+        document.getElementById('tabWatchlist').classList.add('active');
+        renderWatchlist();
+    }
+}
+
+// ============================================================
+// 市场切换 + 货币模式
+// ============================================================
+function selectMarket(marketKey, btnEl) {
+    // 切换市场时，使用该市场的默认货币模式
+    const defaultMode = MARKET_DEFAULT_MODE[marketKey] || marketKey;
+    applyCurrencyMode(defaultMode);
+    document.querySelectorAll('.market-btn').forEach(b => b.classList.remove('active'));
+    btnEl.classList.add('active');
+}
+
+function applyCurrencyMode(modeKey) {
+    const cfg = CURRENCY_MODES[modeKey];
+    if (!cfg) return;
+    currentCurrencyMode = modeKey;
+    currentMarket = (modeKey === 'cn') ? 'cn' : (modeKey === 'hk') ? 'hk' : 'us';
+
+    const badge = document.getElementById('marketBadge');
+    badge.className = cfg.badgeClass + ' market-badge-small';
+    badge.textContent = cfg.label;
+
+    // 价格货币
+    document.getElementById('priceCurrency').textContent = cfg.currencyName;
+    document.getElementById('resCurrencyLabel').textContent = cfg.unit ? '(' + cfg.unit + '/股)' : '(元/股)';
+
+    // 财报数据和利润标题（根据模式切换）
+    document.getElementById('finDataTitle').textContent = '财报数据(' + cfg.dataUnit + ')';
+    document.getElementById('profitTitle').textContent = '预测净利润(' + cfg.dataUnit + ')';
+    document.getElementById('inNetAssets').placeholder = cfg.dataUnit === '亿美元' ? '单位:亿美元' : '单位:亿元人民币';
+
+    // 汇率行控制 — 中概股和港股需要
+    const fxRow = document.getElementById('fxRow');
+    const finHintExtra = document.getElementById('finDataHintExtra');
+    const finDataTip = document.getElementById('finDataTipTag');
+
+    if (cfg.needFx) {
+        fxRow.style.display = 'flex';
+        document.getElementById('fxTargetLabel').textContent = cfg.fxLabel;
+        // 更新汇率参考链接
+        let fxHintHtml = '(参考：<a href="#" onclick="document.getElementById(\'inFxRate\').value=\'' + cfg.defaultFx + '\';return false;">';
+        if (modeKey === 'hk') fxHintHtml += 'HKD≈1.08</a>)';
+        else if (modeKey === 'us_rmb') fxHintHtml += 'USD≈0.15</a>)';
+        else fxHintHtml += '填入汇率</a>)';
+        document.querySelector('.fx-hint').innerHTML = fxHintHtml;
+        
+        if (!document.getElementById('inFxRate').value && cfg.defaultFx) {
+            document.getElementById('inFxRate').value = cfg.defaultFx;
+        }
+        if (modeKey === 'us_rmb') {
+            finHintExtra.textContent = ' | 中概股财报需先折算为人民币';
+            finDataTip.textContent = '请用人民币填报';
+        } else {
+            finHintExtra.textContent = ' | 港股财报需先折算为人民币';
+            finDataTip.textContent = '请用人民币填报';
+        }
+        finHintExtra.style.display = '';
+        finDataTip.style.display = '';
+    } else {
+        fxRow.style.display = 'none';
+        finHintExtra.style.display = 'none';
+        finDataTip.style.display = 'none';
+    }
+
+    // 利润预测网格：仅A股显示3年，其他显示2年
+    document.getElementById('profitGrid3').style.display = (modeKey === 'cn') ? '' : 'none';
+    document.getElementById('profitGrid2').style.display = (modeKey === 'cn') ? 'none' : '';
+}
+
+// ============================================================
+// 自定义（清空）
+// ============================================================
+function loadCustom() {
+    applyCurrencyMode('cn');
+    document.querySelectorAll('.market-btn').forEach(b => b.classList.remove('active'));
+    document.querySelector('.cn-sel').classList.add('active');
+    document.getElementById('dispName').value = '';
+    document.getElementById('dispPrice').value = '';
+    ['inNetAssets','inShares','inR','inG','inPayout'].forEach(id => document.getElementById(id).value = '');
+    ['inProfit1_3','inProfit2_3','inProfit3_3','inProfit1_2','inProfit2_2'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('inFxRate').value = '';
+    updateFavButton();
+    document.getElementById('resultArea').style.display = 'none';
+}
+
+// ============================================================
+// 加载预设
+// ============================================================
+function loadPreset(key) {
+    const p = PRESETS[key];
+    if (!p) return;
+
+    const mode = p.currencyMode || MARKET_DEFAULT_MODE[p.market] || 'cn';
+    applyCurrencyMode(mode);
+    const mm = { cn: '.cn-sel', hk: '.hk-sel', us: '.us-sel' };
+    document.querySelectorAll('.market-btn').forEach(b => b.classList.remove('active'));
+    document.querySelector(mm[p.market]).classList.add('active');
+
+    document.getElementById('dispName').value = p.name;
+    document.getElementById('dispPrice').value = p.price.toFixed(2);
+    document.getElementById('inNetAssets').value = p.netAssets;
+    document.getElementById('inShares').value = p.shares;
+
+    // 利润：A股用3年网格，其他用2年
+    if (mode === 'cn') {
+        for (let i = 0; i < 3 && i < p.profits.length; i++) document.getElementById('inProfit'+(i+1)+'_3').value = p.profits[i];
+    } else {
+        for (let i = 0; i < 2 && i < p.profits.length; i++) document.getElementById('inProfit'+(i+1)+'_2').value = p.profits[i];
+    }
+
+    document.getElementById('inR').value = p.r;
+    document.getElementById('inG').value = p.g;
+    document.getElementById('inPayout').value = p.payout;
+
+    if (p.fxRate) document.getElementById('inFxRate').value = p.fxRate;
+
+    currentBaseR = p.r / 100;
+    currentBaseG = p.g / 100;
+    updateFavButton();
+    document.getElementById('resultArea').style.display = 'none';
+}
+
+// ============================================================
+// 收藏功能
+// ============================================================
+function isFavorited() {
+    return watchlist.some(w => w.name === document.getElementById('dispName').value.trim());
+}
+function updateFavButton() {
+    const btn = document.getElementById('favBtn');
+    if (isFavorited()) { btn.classList.add('favorited'); btn.textContent = '★'; }
+    else { btn.classList.remove('favorited'); btn.textContent = '☆'; }
+}
+function toggleFavorite() {
+    const name = document.getElementById('dispName').value.trim();
+    if (!name) { alert('请先输入股票名称'); return; }
+    const idx = watchlist.findIndex(w => w.name === name);
+    if (idx >= 0) { watchlist.splice(idx, 1); }
+    else {
+        const price = parseFloat(document.getElementById('dispPrice').value);
+        const na = parseFloat(document.getElementById('inNetAssets').value);
+        const sh = parseFloat(document.getElementById('inShares').value);
+        const rI = parseFloat(document.getElementById('inR').value);
+        const gI = parseFloat(document.getElementById('inG').value);
+        if (isNaN(na)||isNaN(sh)||isNaN(rI)||isNaN(gI)) { alert('请先完成一次估值计算后再收藏'); return; }
+        const ivRaw = _runValuation(rI, gI);
+        if (isNaN(ivRaw)) { alert('请先完成一次有效估值后再收藏'); return; }
+        const fx = getFxRate();
+        watchlist.push({
+            name, market: currentMarket, currencyMode: currentCurrencyMode,
+            price: isNaN(price)?null:price,
+            netAssets:na, shares:sh, r:rI, g:gI,
+            payout: parseFloat(document.getElementById('inPayout').value)/100,
+            profits: getProfits(),
+            fxRate: CURRENCY_MODES[currentCurrencyMode].needFx ? fx : null,
+            intrinsicValueRaw: ivRaw,
+            savedAt: new Date().toISOString()
+        });
+    }
+    saveWatchlist(); updateFavButton();
+}
+function saveWatchlist() { localStorage.setItem('ri_watchlist', JSON.stringify(watchlist)); }
+
+// ============================================================
+// 工具函数
+// ============================================================
+function getProfits() {
+    const profits = [];
+    const prefix = currentCurrencyMode === 'cn' ? '_3' : '_2';
+    const count = currentCurrencyMode === 'cn' ? 3 : 2;
+    for (let i = 1; i <= count; i++) {
+        const v = parseFloat(document.getElementById('inProfit' + i + prefix).value);
+        if (!isNaN(v)) profits.push(v);
+    }
+    return profits;
+}
+function getFxRate() {
+    const cfg = CURRENCY_MODES[currentCurrencyMode];
+    if (!cfg || !cfg.needFx) return 1;
+    return parseFloat(document.getElementById('inFxRate').value) || cfg.defaultFx || 1;
+}
+
+// 最终展示用的内在价值（考虑汇率）
+function getDisplayValue(rawIV) {
+    const fx = getFxRate();
+    return rawIV * fx;
+}
+function getDisplayUnit() { 
+    const cfg = CURRENCY_MODES[currentCurrencyMode];
+    return cfg ? cfg.unit : ''; 
+}
+
+// ============================================================
+// 敏感度矩阵
+// ============================================================
+function renderMatrix() {
+    const br = currentBaseR || 0.08;
+    const bg = currentBaseG || 0.03;
+    let rVals = br <= 0.07 ? [0.04,0.06,0.08] : br<=0.095?[0.06,0.08,0.10]:[0.08,0.10,0.12];
+    let gVals = bg<=0.02?[-0.01,0.01,0.03]:[bg-0.02,bg,bg+0.02];
+    gVals = gVals.map(v=>Math.max(-0.05,v));
+    const cfg = CURRENCY_MODES[currentCurrencyMode];
+    let html='<tr><td>r \\ g</td>';
+    gVals.forEach(g=>html+=`<th>${g>=0?'+':''}${(g*100).toFixed(0)}%</th>`);
+    html+='</tr>';
+    rVals.forEach(r=>{
+        html+=`<tr><td>${(r*100).toFixed(0)}%</td>`;
+        gVals.forEach(g=>{
+            if(g>=r){html+='<td style="color:#ccc;font-size:12px;">—</td>';return;}
+            const val = quickVal(r,g), isBase=Math.abs(r-br)<0.003&&Math.abs(g-bg)<0.003;
+            html+=`<td${isBase?' class="base-cell"':''}>${getDisplayUnit()}${Math.round(getDisplayValue(val))}</td>`;
+        });html+='</tr>';
+    });
+    document.getElementById('sensMatrix').innerHTML=html;
+}
+function quickVal(r,g){return _runValuation(r*100,g*100);}
+
+// ============================================================
+// 估值引擎（返回原始货币的内在价值：A股/港股→人民币，美股→美元）
+// ============================================================
+function _runValuation(inR_pct, inG_pct) {
+    const netAssets = parseFloat(document.getElementById('inNetAssets').value);
+    const totalShares = parseFloat(document.getElementById('inShares').value);
+    const profits = getProfits();
+    const r = (typeof inR_pct==='number'?inR_pct:parseFloat(document.getElementById('inR').value))/100;
+    const g = (typeof inG_pct==='number'?inG_pct:parseFloat(document.getElementById('inG').value))/100;
+    const payout = parseFloat(document.getElementById('inPayout').value)/100;
+    if(isNaN(netAssets)||isNaN(totalShares)||profits.length===0||r<=g) return NaN;
+
+    const bps0 = netAssets / totalShares;
+    const n = profits.length;
+    let bps=bps0, sumPvRi=0;
+    const periods=[];
+    for(let t=1;t<=n;t++){
+        const eps=profits[t-1]/totalShares;
+        const roe=eps/bps;
+        const eqCost=bps*r;
+        const ri=eps-eqCost;
+        const df=1/Math.pow(1+r,t);
+        const pvRi=ri*df;
+        const nextBps=bps+eps*(1-payout);
+        periods.push({year:t,bpsBegin:bps,roe,eps:eqCost,ri,df,pvRi,bpsEnd:nextBps});
+        sumPvRi+=pvRi;bps=nextBps;
+    }
+    const lastRi=periods[n-1].ri;
+    const terminalRi=lastRi*(1+g);
+    const tv=(r>g)?(terminalRi/(r-g)):0;
+    const pvTv=tv/Math.pow(1+r,n);
+    return bps0+sumPvRi+pvTv;
+}
+
+// ============================================================
+// ★ 主计算函数
+// ============================================================
+function doCalculate(){
+    const stockName=document.getElementById('dispName').value.trim()||'自定义股票';
+    const price=parseFloat(document.getElementById('dispPrice').value);
+    const netAssets=parseFloat(document.getElementById('inNetAssets').value);
+    const totalShares=parseFloat(document.getElementById('inShares').value);
+    const rInput=parseFloat(document.getElementById('inR').value);
+    const gInput=parseFloat(document.getElementById('inG').value);
+    const payoutInput=parseFloat(document.getElementById('inPayout').value);
+    const profits=getProfits();
+    const fxRate=getFxRate();
+
+    if(isNaN(netAssets)){alert('⚠️ 请填写【最新净资产】');document.getElementById('inNetAssets').focus();return;}
+    if(isNaN(totalShares)){alert('⚠️ 请填写【总股本】');document.getElementById('inShares').focus();return;}
+    if(profits.length===0){alert('⚠️ 请至少填写一年预测净利润');return;}
+    if(isNaN(rInput)){alert('⚠️ 请填写【折现率 r】');document.getElementById('inR').focus();return;}
+    if(isNaN(gInput)){alert('⚠️ 请填写【永续增长率 g】');document.getElementById('inG').focus();return;}
+    if(CURRENCY_MODES[currentCurrencyMode].needFx && (isNaN(fxRate)||fxRate<=0)){
+        const fxSym = CURRENCY_MODES[currentCurrencyMode].fxSymbol || '外币';
+        alert(`⚠️ 请填写${fxSym}汇率`);document.getElementById('inFxRate').focus();return;
+    }
+
+    const r=rInput/100, g=gInput/100;
+    const payout=isNaN(payoutInput)?0:payoutInput/100;
+    if(r<=g){alert(`❌ 折现率(${(r*100).toFixed(1)}%)必须大于永续增长率(${(g*100).toFixed(1)}%)`);return;}
+
+    currentBaseR=r;currentBaseG=g;
+
+    // ========== 计算 ==========
+    const bps0=netAssets/totalShares;
+    const n=profits.length;
+    let bps=bps0,sumPvRi=0;
+    const periods=[];
+    for(let t=1;t<=n;t++){
+        const eps=profits[t-1]/totalShares;
+        const roe=eps/bps;
+        const eqCost=bps*r;
+        const ri=eps-eqCost;
+        const df=1/Math.pow(1+r,t);
+        const pvRi=ri*df;
+        const nextBps=bps+eps*(1-payout);
+        periods.push({year:t,bpsBegin:bps,roe,eps,eqCost,ri,df,pvRi,bpsEnd:nextBps});
+        sumPvRi+=pvRi;bps=nextBps;
+    }
+    const lastRi=periods[n-1].ri;
+    const terminalRi=lastRi*(1+g);
+    const tv=terminalRi/(r-g);
+    const pvTv=tv/Math.pow(1+r,n);
+    const rawIntrinsicValue=bps0+sumPvRi+pvTv;
+    const pb=rawIntrinsicValue/bps0;
+    // 展示价值（港股要乘汇率）
+    const dispIV=getDisplayValue(rawIntrinsicValue);
+
+    const cfg=CURRENCY_MODES[currentCurrencyMode];
+    const cu=cfg.calcUnit;         // 计算符号 ¥ 或 $
+    const cuFull=cfg.calcUnitFull;  // 人民币 或 美元
+
+    document.getElementById('resultArea').style.display='block';
+
+    // ---- 结论卡片 ----
+    const vc=document.getElementById('verdictCard');
+    vc.className='verdict-card';
+    document.getElementById('verdictStockName').textContent=stockName;
+    document.getElementById('verdictValue').textContent=dispIV.toFixed(2);
+
+    // 参考值行：港股显示人民币原始值
+    const refRow=document.getElementById('verdictRefRow');
+    if(cfg.needFx){
+        refRow.style.display='';
+        document.getElementById('verdictRefLabel').textContent='人民币计';
+        document.getElementById('verdictRefVal').textContent='¥'+rawIntrinsicValue.toFixed(2)+'/股';
+    }else{refRow.style.display='none';}
+
+    const gapEl=document.getElementById('verdictGap');
+    if(!isNaN(price)&&price>0){
+        const gap=(dispIV-price)/price*100;
+        if(gap>10){vc.classList.add('undervalued');gapEl.textContent=`低估 ${gap.toFixed(1)}% ▼`;}
+        else if(gap<-10){vc.classList.add('overvalued');gapEl.textContent=`高估 ${Math.abs(gap).toFixed(1)}% ▲`;}
+        else{vc.classList.add('fairvalued');gapEl.textContent=`合理 ${gap>=0?'+':''}${gap.toFixed(1)}%`;}
+    }else{gapEl.textContent='(未填写股价)';}
+
+    document.getElementById('bvBPS').textContent=cu+(bps0*fxRate).toFixed(2);
+    document.getElementById('bvRI').textContent=cu+(sumPvRi*fxRate).toFixed(2);
+    document.getElementById('bvTV').textContent=cu+(pvTv*fxRate).toFixed(2);
+    document.getElementById('bvPB').textContent=pb.toFixed(2)+'x';
+
+    // ---- 第1步 ----
+    const du=cfg.dataUnit;  // 数据单位
+    document.getElementById('step1Calc').innerHTML=`
+        <div class="calc-line"><span class="calc-label">净资产：</span><span>${netAssets} ${du}</span></div>
+        <div class="calc-line"><span class="calc-label">总股本：</span><span>${totalShares} 亿股</span></div>
+        <div class="calc-line" style="border-top:1px dashed #ddd;padding-top:6px;margin-top:4px;">
+            <span class="calc-label"><b>BPS₀ = 净资产 ÷ 股本</b></span>
+            <span class="calc-val hl-bps"><b>${cu}${bps0.toFixed(2)}</b>/股 (${cuFull})</span>
+        </div>`;
+    document.getElementById('step1Note').innerHTML=
+        `💡 即使公司未来不创造任何超额收益(RI=0)，它至少值这个账面价值（清算价值）。${cfg.useRmb?'所有财务数据均以人民币计量。':'所有财务数据均以美元计量（美股公司原币）。'}`;
+
+    // ---- 第2步 ----
+    const tbody=document.getElementById('riDetailBody');tbody.innerHTML='';
+    periods.forEach(p=>{
+        const rc=p.ri>=0?'pos-num':'neg-num';
+        tbody.innerHTML+=`<tr><td>第${p.year}年</td><td>${cu}${p.bpsBegin.toFixed(2)}</td><td>${(p.roe*100).toFixed(1)}%</td><td>${cu}${p.eps.toFixed(2)}</td><td>${cu}${p.eqCost.toFixed(2)}</td><td class="${rc}">${cu}${p.ri.toFixed(2)}</td><td class="${rc}">${cu}${p.pvRi.toFixed(2)}</td></tr>`;
+    });
+    const totTr=document.createElement('tr');totTr.className='total-row';
+    totTr.innerHTML=`<td colspan="6" style="text-align:right;padding-right:12px;">Σ PV(RI)</td><td class="pos-num">${cu}${sumPvRi.toFixed(2)}</td>`;
+    tbody.appendChild(totTr);
+    document.getElementById('step2Summary').innerHTML=`
+        <div class="calc-line"><span class="calc-label">预测期：</span><span>${n} 年</span></div>
+        <div class="calc-line"><span class="calc-label">折现率：</span><span>${(r*100).toFixed(1)}%</span></div>
+        <div class="calc-line"><span class="calc-label">分红率：</span><span>${(payout*100).toFixed(0)}%</span></div>
+        <div class="calc-line" style="border-top:1px dashed #ddd;padding-top:6px;margin-top:4px;">
+            <span class="calc-label"><b>② RI 现值合计</b></span>
+            <span class="calc-val hl-green"><b>+${cu}${sumPvRi.toFixed(2)}</b></span>
+        </div>`;
+
+    // ---- 第3步 Gordon ----
+    const lp=periods[n-1];
+    document.getElementById('step3Calc').innerHTML=`
+        <div style="margin-bottom:8px;color:#666;font-size:12.5px;"><b>第${n}年基准：</b></div>
+        <div class="calc-line"><span class="calc-label">RIₙ</span><span class="calc-val">${cu}${lp.eps.toFixed(2)} − ${cu}${lp.eqCost.toFixed(2)} = <b class="${lastRi>=0?'hl-green':'hl-red'}">${cu}${lastRi.toFixed(2)}</b></span></div>
+        <div style="border-top:1px dashed #ddd;padding-top:8px;margin-top:8px;">
+            <div style="color:#3498db;font-size:13px;font-weight:700;margin-bottom:6px;">🔵 Gordon 终端模型：</div>
+            <div class="calc-line"><span class="calc-label">① RI_{n+1}=RIₙ×(1+g)</span><span class="calc-val">${cu}${terminalRi.toFixed(2)}</span></div>
+            <div class="calc-line"><span class="calc-label">② TV=RI_{n+1}÷(r−g)</span><span class="calc-val hl-blue"><b>${cu}${tv.toFixed(2)}</b></span></div>
+            <div class="calc-line"><span class="calc-label">③ PV(TV)=TV÷(1+r)^n</span><span class="calc-val hl-blue"><b>${cu}${pvTv.toFixed(2)}</b></span></div>
+        </div>`;
+    document.getElementById('step3Note').innerHTML='⚠️ 终端价值占总估值的比重通常最大，g 的微小变化会显著影响结果。请结合敏感性矩阵判断。';
+
+    // ---- 第4步 汇总 ----
+    const s4TitleText = cfg.needFx ? `三部分求和 = 内在价值（${cuFull}）` : `三部分求和 = 内在价值`;
+    document.getElementById('step4Title').textContent = s4TitleText;
+    document.getElementById('step4Calc').innerHTML=`
+        <table style="width:100%;font-size:14px;line-height:2.2;">
+        <tr><td style="color:#888;width:55%;"><span style="background:#eee;border-radius:3px;padding:1px 6px;font-size:11px;margin-right:4px;">①起点</span>BPS₀</td><td style="text-align:right;"><b>${cu}${bps0.toFixed(2)}</b></td></tr>
+        <tr><td style="color:#888;"><span style="background:#e8f8ee;border-radius:3px;padding:1px 6px;font-size:11px;margin-right:4px;">②超额</span>ΣPV(RI)</td><td style="text-align:right;color:#27ae60;"><b>+${cu}${sumPvRi.toFixed(2)}</b></td></tr>
+        <tr><td style="color:#888;"><span style="background:#e8f0fe;border-radius:3px;padding:1px 6px;font-size:11px;margin-right:4px;">③永续</span>PV(TV)</td><td style="text-align:right;color:#3498db;"><b>+${cu}${pvTv.toFixed(2)}</b></td></tr>
+        <tr style="border-top:3px solid #27ae60;"><td style="font-weight:700;font-size:15px;color:#1a1a2e;">= 内在价值 V₀ (${cuFull})</td><td style="text-align:right;font-size:20px;font-weight:800;color:#27ae60;"><b>${cu}${rawIntrinsicValue.toFixed(2)}</b></td></tr>
+        <tr><td style="color:#999;font-size:12px;">PB = V₀ ÷ BPS₀</td><td style="text-align:right;color:#f39c12;font-size:14px;"><b>${pb.toFixed(2)}x</b></td></tr></table>`;
+
+    // ---- 汇率折算步骤（港股 + 中概股） ----
+    const sFx=document.getElementById('stepFxCard');
+    if(cfg.needFx){
+        sFx.style.display='';
+        const fxSym = cfg.fxSymbol || '外币';
+        document.getElementById('stepFxSubTitle').textContent=`${fxRate} ${cfg.fxLabel}`;
+        document.getElementById('stepFxCalc').innerHTML=`
+            <div class="calc-line"><span class="calc-label">${cuFull}内在价值</span><span><b>${cu}${rawIntrinsicValue.toFixed(2)}</b>/股</span></div>
+            <div class="calc-line"><span class="calc-label">×</span><span>汇率 ${fxRate} ${cfg.fxLabel}</span></div>
+            <div class="calc-line" style="border-top:1px dashed #ddd;padding-top:6px;margin-top:4px;">
+                <span class="calc-label"><b>= ${fxSym}内在价值</b></span>
+                <span class="calc-val hl-orange"><b>${fxSym}${dispIV.toFixed(2)}</b>/股</span>
+            </div>`;
+        document.getElementById('stepFxNote').innerHTML='💡 汇率波动会影响最终估值结果。建议使用最新即期汇率。';
+        document.getElementById('step5BadgeNum').textContent='6';
+    }else{
+        sFx.style.display='none';
+        document.getElementById('step5BadgeNum').textContent='5';
+    }
+
+    // ---- 第5步 安全边际 ----
+    const s5=document.getElementById('step5Card');
+    if(!isNaN(price)&&price>0){
+        s5.style.display='';
+        const gap=(dispIV-price)/price*100;
+        const sm=dispIV-price;
+        let sig,adv;
+        if(gap>30){sig='🟢 显著低估';adv='安全边际充足，但请用更保守参数验证。';}
+        else if(gap>10){sig='🟡 温和低估';adv='有一定安全边际，建议结合敏感性分析判断。';}
+        else if(gap>-10){sig='🔶 合理区间';adv='价格接近内在价值，需独特洞察才能获利。';}
+        else if(gap>-30){sig='🔴 温和高估';adv='存在泡沫风险，考虑减仓或等待。';}
+        else{sig='⛔ 显著高估';adv='价格严重偏离基本面，风险较高。';}
+
+        const curName = currentCurrencyMode==='cn'?(cuFull):(currentCurrencyMode==='hk'?'港币':(currentCurrencyMode==='us_rmb'?'美元':'美元'));
+        document.getElementById('step5SubTitle').textContent=sig;
+        document.getElementById('step5Calc').innerHTML=`
+            <div class="calc-line"><span class="calc-label">内在价值 (${curName})</span><span><b>${getDisplayUnit()}${dispIV.toFixed(2)}</b></span></div>
+            <div class="calc-line"><span class="calc-label">当前价格</span><span>${getDisplayUnit()}${price.toFixed(2)}</span></div>
+            <div class="calc-line" style="border-top:1px dashed #ddd;padding-top:6px;margin-top:4px;">
+                <span class="calc-label"><b>安全边际</b></span>
+                <span class="calc-val ${gap>=0?'hl-green':'hl-red'}"><b>${getDisplayUnit()}${sm.toFixed(2)} (${gap>=0?'+':''}${gap.toFixed(1)}%)</b></span>
+            </div>`;
+        document.getElementById('step5Advice').innerHTML=`💡 ${adv}`;
+    }else{s5.style.display='none';}
+
+    updateFavButton();
+    syncWatchlistResult(stockName, rawIntrinsicValue, dispIV, price);
+    renderMatrix();
+    document.getElementById('resultArea').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function syncWatchlistResult(name,rawIV,dispIV,price){
+    const item=watchlist.find(w=>w.name===name);
+    if(item){item.intrinsicValueRaw=rawIV;item.localIV=dispIV;item.price=item.price||price;item.fxRate=getFxRate();saveWatchlist();}
+}
+
+// ============================================================
+// 关注列表渲染
+// ============================================================
+function renderWatchlist(){
+    const grid=document.getElementById('watchlistGrid'),empty=document.getElementById('watchlistEmpty');
+    if(!watchlist.length){grid.style.display='none';empty.style.display='block';return;}
+    empty.style.display='none';grid.style.display='grid';grid.innerHTML='';
+    watchlist.forEach((item,idx)=>{
+        const cfg=CURRENCY_MODES[item.market] || CURRENCY_MODES[item.currencyMode] || CURRENCY_MODES['cn'];
+        const ivLocal=item.fxRate?item.intrinsicValueRaw*item.fxRate:item.intrinsicValueRaw;
+        const gapPct=item.price>0?((ivLocal-item.price)/item.price*100):null;
+        let mc='neutral';if(gapPct!==null){if(gapPct>10)mc='positive';else if(gapPct<-10)mc='negative';}
+        let bw=50;if(gapPct!==null)bw=Math.min(100,Math.max(0,50+gapPct));
+        const card=document.createElement('div');card.className='wl-card';
+        card.innerHTML=`
+            <div class="wl-dot"></div>
+            <button class="wl-delete-btn" onclick="removeFromWatchlist(${idx})" title="取消关注">×</button>
+            <div class="wl-name-row"><span class="${cfg.badgeClass}">${cfg.label}</span><span class="wl-name">${item.name}</span></div>
+            <div class="wl-data-row"><span class="wl-data-label">内在价值</span><span class="wl-data-value">${cfg.unit}${ivLocal.toFixed(2)}</span></div>
+            <div class="wl-margin-row"><div class="wl-margin-label">
+                <span>安全边际</span>
+                ${gapPct!==null?`<span class="wl-margin-pct ${mc}">${gapPct>=0?'+':''}${gapPct.toFixed(1)}%</span>`:'<span class="wl-margin-pct neutral">—</span>'}
+            </div><div class="wl-progress-bar"><div class="wl-progress-fill ${mc}" style="width:${bw}%"></div></div></div>`;
+        grid.appendChild(card);
+    });
+}
+function removeFromWatchlist(idx){watchlist.splice(idx,1);saveWatchlist();renderWatchlist();}
+
+document.getElementById('watchlistGrid').addEventListener('click',function(e){
+    if(e.target.closest('.wl-delete-btn'))return;
+    const card=e.target.closest('.wl-card');if(!card)return;
+    const idx=Array.from(card.parentNode.children).indexOf(card);
+    const item=watchlist[idx];
+    switchTab('valuation');
+    setTimeout(()=>{
+        const restoreMode = item.currencyMode || MARKET_DEFAULT_MODE[item.market] || 'cn';
+        applyCurrencyMode(restoreMode);
+        const mm={cn:'.cn-sel',hk:'.hk-sel',us:'.us-sel'};
+        document.querySelectorAll('.market-btn').forEach(b=>b.classList.remove('active'));
+        document.querySelector(mm[item.market]).classList.add('active');
+        document.getElementById('dispName').value=item.name;
+        document.getElementById('dispPrice').value=item.price?item.price.toFixed(2):'';
+        document.getElementById('inNetAssets').value=item.netAssets;
+        document.getElementById('inShares').value=item.shares;
+        document.getElementById('inR').value=item.r;
+        document.getElementById('inG').value=item.g;
+        document.getElementById('inPayout').value=(item.payout*100)||'';
+        if(item.fxRate)document.getElementById('inFxRate').value=item.fxRate;
+        const profitMode = item.currencyMode || item.market;
+        if(profitMode==='cn'){item.profits.forEach((v,i)=>{const el=document.getElementById('inProfit'+(i+1)+'_3');if(el)el.value=v;});}
+        else{item.profits.forEach((v,i)=>{const el=document.getElementById('inProfit'+(i+1)+'_2');if(el)el.value=v;});}
+        currentBaseR=item.r/100;currentBaseG=item.g/100;updateFavButton();doCalculate();
+    },150);
+});
+
+(function init(){applyCurrencyMode('cn');})();
+</script>
+</body>
+</html>
